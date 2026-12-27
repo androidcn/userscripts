@@ -1,0 +1,46 @@
+#!name = Apple Intelligence & APNs 优化分流
+#!desc = 通用版：安装后在插件「策略选择」绑定你的美国策略组；支持在参数中自由切换美区/国区 iCloud 及 APNs 策略。
+#!author = @能蟹仔
+#!tag = Apple, SiriAI, iCloud, APNs
+#!system = iOS, iPadOS, macOS
+
+[Argument]
+icloud_policy = select, "PROXY", "DIRECT", tag = iCloud 分流策略, desc = 美区 iCloud 选 PROXY（走插件绑定的美国策略），国区云上贵州选 DIRECT（直连）
+apns_policy = select, "DIRECT", "PROXY", tag = APNs 推送策略, desc = 强烈建议 DIRECT（直连不断线）；运营商屏蔽 5223 时再改 PROXY
+
+[Rule]
+# 1. 拒绝 Apple PCC QUIC (UDP 443)，毫秒级回退 TCP 443，消除 90 秒黑洞超时
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN-SUFFIX,apple-relay.cloudflare.com)),REJECT
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN-SUFFIX,apple-relay.fastly-edge.com)),REJECT
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN-SUFFIX,apple-relay.apple.com)),REJECT
+
+# 2. Apple APNs 推送长连接（默认 DIRECT，可在插件参数中切换）
+DOMAIN-SUFFIX,push.apple.com,{apns_policy}
+DEST-PORT,5223,{apns_policy}
+
+# 3. Siri & Apple Intelligence 全量核心域名（走插件「策略选择」绑定的美国策略组）
+DOMAIN,guzzoni.apple.com,PROXY
+DOMAIN,api.smoot.apple.cn,PROXY
+DOMAIN,gdmf.apple.com,PROXY
+DOMAIN,configuration.apple.com,PROXY
+DOMAIN,mask-api.fe.apple-dns.net,PROXY
+DOMAIN,mask-api.icloud.com,PROXY
+DOMAIN,mask-t.apple-dns.net,PROXY
+DOMAIN,mask.apple-dns.net,PROXY
+DOMAIN-SUFFIX,smoot.apple.com,PROXY
+DOMAIN-SUFFIX,apple-relay.apple.com,PROXY
+DOMAIN-SUFFIX,apple-relay.cloudflare.com,PROXY
+DOMAIN-SUFFIX,apple-relay.fastly-edge.com,PROXY
+DOMAIN-SUFFIX,apple-relay.mask.apple-dns.net,PROXY
+DOMAIN-SUFFIX,cp4.cloudflare.com,PROXY
+DOMAIN-SUFFIX,gspe1-ssl.ls.apple.com,PROXY
+DOMAIN-SUFFIX,gateway.icloud.com,PROXY
+DOMAIN-SUFFIX,ls.apple.com,PROXY
+DOMAIN-SUFFIX,mask-h2.icloud.com,PROXY
+DOMAIN-SUFFIX,mask.icloud.com,PROXY
+DOMAIN-SUFFIX,apps.mzstatic.com,PROXY
+DOMAIN-KEYWORD,siri,PROXY
+
+# 4. iCloud 数据（美区默认 PROXY，国区用户可在插件参数里一键切 DIRECT）
+DOMAIN-SUFFIX,icloud.com,{icloud_policy}
+DOMAIN-SUFFIX,icloud-content.com,{icloud_policy}
